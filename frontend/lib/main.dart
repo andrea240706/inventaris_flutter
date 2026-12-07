@@ -4,8 +4,55 @@ import 'package:flutter/material.dart';
 import 'package:http/http.dart' as http;
 
 void main() => runApp(
-  const MaterialApp(debugShowCheckedModeBanner: false, home: BarangPage()),
+  const MaterialApp(debugShowCheckedModeBanner: false, home: HomePage()),
 );
+
+class HomePage extends StatefulWidget {
+  const HomePage({super.key});
+
+  @override
+  State<HomePage> createState() => _HomePageState();
+}
+
+class _HomePageState extends State<HomePage> {
+  int _indexAktif = 0;
+
+  final List<Widget> _halaman = const [
+    BarangPage(),
+    MahasiswaPage(),
+  ];
+
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      // IndexedStack menjaga state tiap halaman agar tidak reload ulang saat pindah tab
+      body: IndexedStack(
+        index: _indexAktif,
+        children: _halaman,
+      ),
+      bottomNavigationBar: BottomNavigationBar(
+        currentIndex: _indexAktif,
+        onTap: (index) {
+          setState(() {
+            _indexAktif = index;
+          });
+        },
+        items: const [
+          BottomNavigationBarItem(
+            icon: Icon(Icons.inventory_2_outlined),
+            activeIcon: Icon(Icons.inventory_2),
+            label: 'Barang',
+          ),
+          BottomNavigationBarItem(
+            icon: Icon(Icons.school_outlined),
+            activeIcon: Icon(Icons.school),
+            label: 'Mahasiswa',
+          ),
+        ],
+      ),
+    );
+  }
+}
 
 const apiUrl = 'http://127.0.0.1:8000/barang.php';
 
