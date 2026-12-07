@@ -654,6 +654,10 @@ class MahasiswaApi {
       },
     );
   }
+
+  Future<void> hapus(Mahasiswa mahasiswa) async {
+    await request('DELETE', nim: mahasiswa.nim);
+  }
 }
 
 class MahasiswaPage extends StatefulWidget {
@@ -747,6 +751,27 @@ class _MahasiswaPageState extends State<MahasiswaPage> {
     await aksi(() => api.ubahFoto(m, url.isEmpty ? null : url));
   }
 
+  Future<void> konfirmasiHapus(Mahasiswa m) async {
+    final setuju = await showDialog<bool>(
+      context: context,
+      builder: (c) => AlertDialog(
+        title: const Text('Hapus mahasiswa?'),
+        content: Text('Hapus ${m.nama} (${m.nim})?'),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(c, false),
+            child: const Text('Batal'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.pop(c, true),
+            child: const Text('Hapus'),
+          ),
+        ],
+      ),
+    );
+    if (setuju == true) await aksi(() => api.hapus(m));
+  }
+
   @override
   Widget build(BuildContext context) {
     return Scaffold(
@@ -814,6 +839,11 @@ class _MahasiswaPageState extends State<MahasiswaPage> {
                                 icon: const Icon(Icons.photo_camera_outlined),
                                 tooltip: "Edit foto",
                                 onPressed: () => ubahFotoCepat(m),
+                              ),
+                              IconButton(
+                                icon: const Icon(Icons.delete_outline),
+                                tooltip: "Hapus",
+                                onPressed: () => konfirmasiHapus(m),
                               ),
                             ],
                           ),
