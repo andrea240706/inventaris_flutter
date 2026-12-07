@@ -358,3 +358,20 @@ class _BarangFormPageState extends State<BarangFormPage> {
     ),
   );
 }
+
+class MahasiswaPage extends StatefulWidget {
+  const MahasiswaPage({super.key});
+
+  @override
+  State<MahasiswaPage> createState() => _MahasiswaPageState();
+}
+
+class _MahasiswaPageState extends State<MahasiswaPage> {
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      appBar: AppBar(title: const Text('Data Mahasiswa')),
+      body: const Center(child: Text('Halaman Mahasiswa')),
+    );
+  }
+}
