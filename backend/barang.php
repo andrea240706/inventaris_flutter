@@ -64,6 +64,17 @@ if ($idRaw !== null && (!ctype_digit((string)$idRaw) || (int)$idRaw < 1)) {
 $id = $idRaw === null ? null : (int)$idRaw;
 try {
     $pdo = database();
+    if ($method === 'GET') {
+        if ($id === null) {
+            $rows = $pdo->query('SELECT id, kode, nama, stok FROM barang ORDER BY id DESC')->fetchAll();
+            jawab(200, $rows);
+        }
+        $stmt = $pdo->prepare('SELECT id, kode, nama, stok FROM barang WHERE id = ?');
+        $stmt->execute([$id]);
+        $row = $stmt->fetch();
+        if (!$row) jawab(404, ['error' => 'Barang tidak ditemukan']);
+        jawab(200, $row);
+    }
     jawab(405, ['error' => 'Method tidak didukung']);
 } catch (PDOException $e) {
     if (($e->errorInfo[1] ?? null) === 1062) {
