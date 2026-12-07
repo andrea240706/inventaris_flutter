@@ -345,7 +345,8 @@ class _BarangPageState extends State<BarangPage> {
 }
 
 class MahasiswaFormPage extends StatefulWidget {
-  const MahasiswaFormPage({super.key});
+  final Mahasiswa? mahasiswa;
+  const MahasiswaFormPage({super.key, this.mahasiswa});
 
   @override
   State<MahasiswaFormPage> createState() => _MahasiswaFormPageState();
@@ -353,12 +354,24 @@ class MahasiswaFormPage extends StatefulWidget {
 
 class _MahasiswaFormPageState extends State<MahasiswaFormPage> {
   final formKey = GlobalKey<FormState>();
-  final nim = TextEditingController();
-  final nama = TextEditingController();
-  final prodi = TextEditingController();
-  final fakultas = TextEditingController();
-  final angkatan = TextEditingController();
-  final foto = TextEditingController();
+  late final TextEditingController nim;
+  late final TextEditingController nama;
+  late final TextEditingController prodi;
+  late final TextEditingController fakultas;
+  late final TextEditingController angkatan;
+  late final TextEditingController foto;
+
+  @override
+  void initState() {
+    super.initState();
+    final m = widget.mahasiswa;
+    nim = TextEditingController(text: m?.nim ?? '');
+    nama = TextEditingController(text: m?.nama ?? '');
+    prodi = TextEditingController(text: m?.prodi ?? '');
+    fakultas = TextEditingController(text: m?.fakultas ?? '');
+    angkatan = TextEditingController(text: m?.angkatan.toString() ?? '');
+    foto = TextEditingController(text: m?.foto ?? '');
+  }
 
   @override
   void dispose() {
@@ -380,7 +393,11 @@ class _MahasiswaFormPageState extends State<MahasiswaFormPage> {
 
   @override
   Widget build(BuildContext context) => Scaffold(
-    appBar: AppBar(title: const Text('Tambah Mahasiswa')),
+    appBar: AppBar(
+      title: Text(
+        widget.mahasiswa == null ? 'Tambah Mahasiswa' : 'Edit Mahasiswa',
+      ),
+    ),
     body: Form(
       key: formKey,
       child: ListView(
@@ -388,6 +405,7 @@ class _MahasiswaFormPageState extends State<MahasiswaFormPage> {
         children: [
           TextFormField(
             controller: nim,
+            enabled: widget.mahasiswa == null,
             decoration: const InputDecoration(labelText: 'NIM'),
             validator: (v) => wajibIsi(v, 'NIM', 20),
           ),
@@ -599,6 +617,28 @@ class MahasiswaApi {
       },
     );
   }
+
+  Future<void> ubah(
+    Mahasiswa mahasiswa, {
+    required String nama,
+    required String prodi,
+    required String fakultas,
+    required int angkatan,
+    String? foto,
+  }) async {
+    await request(
+      'PUT',
+      nim: mahasiswa.nim,
+      body: {
+        'nim': mahasiswa.nim,
+        'nama': nama,
+        'prodi': prodi,
+        'fakultas': fakultas,
+        'angkatan': angkatan,
+        'foto': foto,
+      },
+    );
+  }
 }
 
 class MahasiswaPage extends StatefulWidget {
@@ -654,21 +694,32 @@ class _MahasiswaPageState extends State<MahasiswaPage> {
     }
   }
 
-  Future<void> bukaForm() async {
+  Future<void> bukaForm({Mahasiswa? mahasiswa}) async {
     final hasil = await Navigator.push<Map<String, dynamic>>(
       context,
-      MaterialPageRoute(builder: (_) => const MahasiswaFormPage()),
+      MaterialPageRoute(
+        builder: (_) => MahasiswaFormPage(mahasiswa: mahasiswa),
+      ),
     );
     if (hasil == null || !mounted) return;
     await aksi(
-      () => api.tambah(
-        nim: hasil['nim'] as String,
-        nama: hasil['nama'] as String,
-        prodi: hasil['prodi'] as String,
-        fakultas: hasil['fakultas'] as String,
-        angkatan: hasil['angkatan'] as int,
-        foto: hasil['foto'] as String?,
-      ),
+      () => mahasiswa == null
+          ? api.tambah(
+              nim: hasil['nim'] as String,
+              nama: hasil['nama'] as String,
+              prodi: hasil['prodi'] as String,
+              fakultas: hasil['fakultas'] as String,
+              angkatan: hasil['angkatan'] as int,
+              foto: hasil['foto'] as String?,
+            )
+          : api.ubah(
+              mahasiswa,
+              nama: hasil['nama'] as String,
+              prodi: hasil['prodi'] as String,
+              fakultas: hasil['fakultas'] as String,
+              angkatan: hasil['angkatan'] as int,
+              foto: hasil['foto'] as String?,
+            ),
     );
   }
 
@@ -726,6 +777,11 @@ class _MahasiswaPageState extends State<MahasiswaPage> {
                           title: Text(m.nama),
                           subtitle: Text(
                             '${m.nim} | ${m.prodi} - ${m.fakultas} (${m.angkatan})',
+                          ),
+                          trailing: IconButton(
+                            icon: const Icon(Icons.edit),
+                            tooltip: "Edit",
+                            onPressed: () => bukaForm(mahasiswa: m),
                           ),
                         ),
                       );
