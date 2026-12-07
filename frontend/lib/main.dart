@@ -95,6 +95,10 @@ class BarangApi {
       body: {'kode': kode, 'nama': nama, 'stok': stok},
     );
   }
+
+  Future<void> ubahStok(Barang barang, int stok) async {
+    await request('PATCH', id: barang.id, body: {'stok': stok});
+  }
 }
 
 class BarangPage extends StatefulWidget {
@@ -171,6 +175,10 @@ class _BarangPageState extends State<BarangPage> {
     );
   }
 
+  Future<void> tambahSatuStok(Barang barang) async {
+    await aksi(() => api.ubahStok(barang, barang.stok + 1));
+  }
+
   @override
   Widget build(BuildContext context) {
     return Scaffold(
@@ -222,6 +230,11 @@ class _BarangPageState extends State<BarangPage> {
                                 icon: const Icon(Icons.edit),
                                 tooltip: "Edit",
                                 onPressed: () => bukaForm(barang: b),
+                              ),
+                              IconButton(
+                                icon: const Icon(Icons.add_circle_outline),
+                                tooltip: "Tambah stok",
+                                onPressed: () => tambahSatuStok(b),
                               ),
                             ],
                           ),
