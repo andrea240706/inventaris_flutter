@@ -99,6 +99,10 @@ class BarangApi {
   Future<void> ubahStok(Barang barang, int stok) async {
     await request('PATCH', id: barang.id, body: {'stok': stok});
   }
+
+  Future<void> hapus(Barang barang) async {
+    await request('DELETE', id: barang.id);
+  }
 }
 
 class BarangPage extends StatefulWidget {
@@ -179,6 +183,27 @@ class _BarangPageState extends State<BarangPage> {
     await aksi(() => api.ubahStok(barang, barang.stok + 1));
   }
 
+  Future<void> konfirmasiHapus(Barang barang) async {
+    final setuju = await showDialog<bool>(
+      context: context,
+      builder: (c) => AlertDialog(
+        title: const Text('Hapus barang?'),
+        content: Text('Hapus ${barang.nama}?'),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(c, false),
+            child: const Text('Batal'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.pop(c, true),
+            child: const Text('Hapus'),
+          ),
+        ],
+      ),
+    );
+    if (setuju == true) await aksi(() => api.hapus(barang));
+  }
+
   @override
   Widget build(BuildContext context) {
     return Scaffold(
@@ -235,6 +260,11 @@ class _BarangPageState extends State<BarangPage> {
                                 icon: const Icon(Icons.add_circle_outline),
                                 tooltip: "Tambah stok",
                                 onPressed: () => tambahSatuStok(b),
+                              ),
+                              IconButton(
+                                icon: const Icon(Icons.delete_outline),
+                                tooltip: "Hapus",
+                                onPressed: () => konfirmasiHapus(b),
                               ),
                             ],
                           ),
