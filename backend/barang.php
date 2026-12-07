@@ -93,6 +93,19 @@ try {
         if (!$row) jawab(404, ['error' => 'Barang tidak ditemukan']);
         jawab(200, $row);
     }
+    if ($method === 'PATCH') {
+        if ($id === null) jawab(400, ['error' => 'PATCH membutuhkan id']);
+        $d = validasi(bodyJson(), false);
+        // Nama kolom hanya berasal dari daftar izin validasi.
+        $set = implode(', ', array_map(fn($k) => "{$k} = ?", array_keys($d)));
+        $stmt = $pdo->prepare("UPDATE barang SET {$set} WHERE id = ?");
+        $stmt->execute([...array_values($d), $id]);
+        $check = $pdo->prepare('SELECT id, kode, nama, stok FROM barang WHERE id=?');
+        $check->execute([$id]);
+        $row = $check->fetch();
+        if (!$row) jawab(404, ['error' => 'Barang tidak ditemukan']);
+        jawab(200, $row);
+    }
     jawab(405, ['error' => 'Method tidak didukung']);
 } catch (PDOException $e) {
     if (($e->errorInfo[1] ?? null) === 1062) {
