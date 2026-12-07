@@ -639,6 +639,21 @@ class MahasiswaApi {
       },
     );
   }
+
+  Future<void> ubahFoto(Mahasiswa mahasiswa, String? foto) async {
+    await request(
+      'PUT',
+      nim: mahasiswa.nim,
+      body: {
+        'nim': mahasiswa.nim,
+        'nama': mahasiswa.nama,
+        'prodi': mahasiswa.prodi,
+        'fakultas': mahasiswa.fakultas,
+        'angkatan': mahasiswa.angkatan,
+        'foto': foto,
+      },
+    );
+  }
 }
 
 class MahasiswaPage extends StatefulWidget {
@@ -723,6 +738,15 @@ class _MahasiswaPageState extends State<MahasiswaPage> {
     );
   }
 
+  Future<void> ubahFotoCepat(Mahasiswa m) async {
+    final url = await showDialog<String>(
+      context: context,
+      builder: (_) => _UbahFotoDialog(fotoAwal: m.foto),
+    );
+    if (url == null || !mounted) return;
+    await aksi(() => api.ubahFoto(m, url.isEmpty ? null : url));
+  }
+
   @override
   Widget build(BuildContext context) {
     return Scaffold(
@@ -778,10 +802,20 @@ class _MahasiswaPageState extends State<MahasiswaPage> {
                           subtitle: Text(
                             '${m.nim} | ${m.prodi} - ${m.fakultas} (${m.angkatan})',
                           ),
-                          trailing: IconButton(
-                            icon: const Icon(Icons.edit),
-                            tooltip: "Edit",
-                            onPressed: () => bukaForm(mahasiswa: m),
+                          trailing: Wrap(
+                            spacing: 1,
+                            children: [
+                              IconButton(
+                                icon: const Icon(Icons.edit),
+                                tooltip: "Edit",
+                                onPressed: () => bukaForm(mahasiswa: m),
+                              ),
+                              IconButton(
+                                icon: const Icon(Icons.photo_camera_outlined),
+                                tooltip: "Edit foto",
+                                onPressed: () => ubahFotoCepat(m),
+                              ),
+                            ],
                           ),
                         ),
                       );
@@ -796,4 +830,59 @@ class _MahasiswaPageState extends State<MahasiswaPage> {
       ),
     );
   }
+}
+
+class _UbahFotoDialog extends StatefulWidget {
+  final String? fotoAwal;
+  const _UbahFotoDialog({this.fotoAwal});
+
+  @override
+  State<_UbahFotoDialog> createState() => _UbahFotoDialogState();
+}
+
+class _UbahFotoDialogState extends State<_UbahFotoDialog> {
+  late final TextEditingController controller;
+
+  @override
+  void initState() {
+    super.initState();
+    controller = TextEditingController(text: widget.fotoAwal ?? '');
+  }
+
+  @override
+  void dispose() {
+    controller.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) => AlertDialog(
+    title: const Text('Edit Foto Profil'),
+    content: TextField(
+      controller: controller,
+      decoration: const InputDecoration(
+        labelText: 'URL foto',
+        hintText: 'Kosongkan untuk menghapus foto',
+      ),
+    ),
+    actions: [
+      TextButton(
+        onPressed: () => Navigator.pop(context),
+        child: const Text('Batal'),
+      ),
+      FilledButton(
+        onPressed: () {
+          final teks = controller.text.trim();
+          if (teks.length > 255) {
+            ScaffoldMessenger.of(context).showSnackBar(
+              const SnackBar(content: Text('URL foto maksimal 255 karakter')),
+            );
+            return;
+          }
+          Navigator.pop(context, teks);
+        },
+        child: const Text('Simpan'),
+      ),
+    ],
+  );
 }
