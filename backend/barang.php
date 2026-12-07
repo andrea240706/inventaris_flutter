@@ -64,35 +64,6 @@ if ($idRaw !== null && (!ctype_digit((string)$idRaw) || (int)$idRaw < 1)) {
 $id = $idRaw === null ? null : (int)$idRaw;
 try {
     $pdo = database();
-    if ($method === 'GET') {
-        if ($id === null) {
-            $rows = $pdo->query('SELECT id, kode, nama, stok FROM barang ORDER BY id DESC')->fetchAll();
-            jawab(200, $rows);
-        }
-        $stmt = $pdo->prepare('SELECT id, kode, nama, stok FROM barang WHERE id = ?');
-        $stmt->execute([$id]);
-        $row = $stmt->fetch();
-        if (!$row) jawab(404, ['error' => 'Barang tidak ditemukan']);
-        jawab(200, $row);
-    }
-    if ($method === 'POST') {
-        if ($id !== null) jawab(400, ['error' => 'POST tidak menggunakan id']);
-        $d = validasi(bodyJson(), true);
-        $stmt = $pdo->prepare('INSERT INTO barang (kode, nama, stok) VALUES (?, ?, ?)');
-        $stmt->execute([$d['kode'], $d['nama'], $d['stok']]);
-        jawab(201, ['id' => (int)$pdo->lastInsertId(), ...$d]);
-    }
-    if ($method === 'PUT') {
-        if ($id === null) jawab(400, ['error' => 'PUT membutuhkan id']);
-        $d = validasi(bodyJson(), true);
-        $stmt = $pdo->prepare('UPDATE barang SET kode=?, nama=?, stok=? WHERE id=?');
-        $stmt->execute([$d['kode'], $d['nama'], $d['stok'], $id]);
-        $check = $pdo->prepare('SELECT id, kode, nama, stok FROM barang WHERE id=?');
-        $check->execute([$id]);
-        $row = $check->fetch();
-        if (!$row) jawab(404, ['error' => 'Barang tidak ditemukan']);
-        jawab(200, $row);
-    }
     jawab(405, ['error' => 'Method tidak didukung']);
 } catch (PDOException $e) {
     if (($e->errorInfo[1] ?? null) === 1062) {
