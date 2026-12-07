@@ -75,6 +75,13 @@ try {
         if (!$row) jawab(404, ['error' => 'Barang tidak ditemukan']);
         jawab(200, $row);
     }
+    if ($method === 'POST') {
+        if ($id !== null) jawab(400, ['error' => 'POST tidak menggunakan id']);
+        $d = validasi(bodyJson(), true);
+        $stmt = $pdo->prepare('INSERT INTO barang (kode, nama, stok) VALUES (?, ?, ?)');
+        $stmt->execute([$d['kode'], $d['nama'], $d['stok']]);
+        jawab(201, ['id' => (int)$pdo->lastInsertId(), ...$d]);
+    }
     jawab(405, ['error' => 'Method tidak didukung']);
 } catch (PDOException $e) {
     if (($e->errorInfo[1] ?? null) === 1062) {
