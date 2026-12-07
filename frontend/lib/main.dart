@@ -344,6 +344,114 @@ class _BarangPageState extends State<BarangPage> {
   }
 }
 
+class MahasiswaFormPage extends StatefulWidget {
+  const MahasiswaFormPage({super.key});
+
+  @override
+  State<MahasiswaFormPage> createState() => _MahasiswaFormPageState();
+}
+
+class _MahasiswaFormPageState extends State<MahasiswaFormPage> {
+  final formKey = GlobalKey<FormState>();
+  final nim = TextEditingController();
+  final nama = TextEditingController();
+  final prodi = TextEditingController();
+  final fakultas = TextEditingController();
+  final angkatan = TextEditingController();
+  final foto = TextEditingController();
+
+  @override
+  void dispose() {
+    nim.dispose();
+    nama.dispose();
+    prodi.dispose();
+    fakultas.dispose();
+    angkatan.dispose();
+    foto.dispose();
+    super.dispose();
+  }
+
+  String? wajibIsi(String? v, String label, int maks) {
+    final teks = v?.trim() ?? '';
+    if (teks.isEmpty) return '$label wajib diisi';
+    if (teks.length > maks) return '$label maksimal $maks karakter';
+    return null;
+  }
+
+  @override
+  Widget build(BuildContext context) => Scaffold(
+    appBar: AppBar(title: const Text('Tambah Mahasiswa')),
+    body: Form(
+      key: formKey,
+      child: ListView(
+        padding: const EdgeInsets.all(16),
+        children: [
+          TextFormField(
+            controller: nim,
+            decoration: const InputDecoration(labelText: 'NIM'),
+            validator: (v) => wajibIsi(v, 'NIM', 20),
+          ),
+          TextFormField(
+            controller: nama,
+            decoration: const InputDecoration(labelText: 'Nama'),
+            validator: (v) => wajibIsi(v, 'Nama', 120),
+          ),
+          TextFormField(
+            controller: prodi,
+            decoration: const InputDecoration(labelText: 'Prodi'),
+            validator: (v) => wajibIsi(v, 'Prodi', 100),
+          ),
+          TextFormField(
+            controller: fakultas,
+            decoration: const InputDecoration(labelText: 'Fakultas'),
+            validator: (v) => wajibIsi(v, 'Fakultas', 100),
+          ),
+          TextFormField(
+            controller: angkatan,
+            decoration: const InputDecoration(labelText: 'Angkatan'),
+            keyboardType: TextInputType.number,
+            validator: (v) {
+              final tahun = int.tryParse(v?.trim() ?? '');
+              if (tahun == null || tahun < 1901 || tahun > 2155) {
+                return 'Angkatan harus bilangan bulat 1901-2155';
+              }
+              return null;
+            },
+          ),
+          TextFormField(
+            controller: foto,
+            decoration: const InputDecoration(
+              labelText: 'Foto (opsional)',
+              hintText: 'URL foto',
+            ),
+            validator: (v) {
+              final teks = v?.trim() ?? '';
+              if (teks.length > 255) return 'URL foto maksimal 255 karakter';
+              return null;
+            },
+          ),
+          const SizedBox(height: 20),
+          FilledButton(
+            onPressed: () {
+              if (!formKey.currentState!.validate()) return;
+              final urlFoto = foto.text.trim();
+              Navigator.pop(context, {
+                'nim': nim.text.trim(),
+                'nama': nama.text.trim(),
+                'prodi': prodi.text.trim(),
+                'fakultas': fakultas.text.trim(),
+                'angkatan': int.parse(angkatan.text.trim()),
+                'foto': urlFoto.isEmpty ? null : urlFoto,
+              });
+            },
+            child: const Text('Simpan'),
+          ),
+        ],
+      ),
+    ),
+  );
+}
+
 class BarangFormPage extends StatefulWidget {
   final Barang? barang;
   const BarangFormPage({super.key, this.barang});
@@ -451,12 +559,45 @@ class MahasiswaApi {
   final http.Client client;
   MahasiswaApi(this.client);
 
+  Future<dynamic> request(
+    String method, {
+    String? nim,
+    Map<String, dynamic>? body,
+  }) => kirimRequestJson(
+    client,
+    mahasiswaApiUrl,
+    method,
+    queryParameters: nim == null ? null : {'nim': nim},
+    body: body,
+  );
+
   Future<List<Mahasiswa>> semua() async {
-    final data = await kirimRequestJson(client, mahasiswaApiUrl, 'GET');
+    final data = await request('GET');
     if (data is! List) throw ApiException('Format daftar tidak sesuai');
     return data
         .map((x) => Mahasiswa.fromJson(x as Map<String, dynamic>))
         .toList();
+  }
+
+  Future<void> tambah({
+    required String nim,
+    required String nama,
+    required String prodi,
+    required String fakultas,
+    required int angkatan,
+    String? foto,
+  }) async {
+    await request(
+      'POST',
+      body: {
+        'nim': nim,
+        'nama': nama,
+        'prodi': prodi,
+        'fakultas': fakultas,
+        'angkatan': angkatan,
+        if (foto != null && foto.isNotEmpty) 'foto': foto,
+      },
+    );
   }
 }
 
@@ -500,6 +641,35 @@ class _MahasiswaPageState extends State<MahasiswaPage> {
     } finally {
       if (mounted) setState(() => loading = false);
     }
+  }
+
+  Future<void> aksi(Future<void> Function() fn) async {
+    try {
+      await fn();
+      if (!mounted) return;
+      await muat();
+    } catch (e) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('$e')));
+    }
+  }
+
+  Future<void> bukaForm() async {
+    final hasil = await Navigator.push<Map<String, dynamic>>(
+      context,
+      MaterialPageRoute(builder: (_) => const MahasiswaFormPage()),
+    );
+    if (hasil == null || !mounted) return;
+    await aksi(
+      () => api.tambah(
+        nim: hasil['nim'] as String,
+        nama: hasil['nama'] as String,
+        prodi: hasil['prodi'] as String,
+        fakultas: hasil['fakultas'] as String,
+        angkatan: hasil['angkatan'] as int,
+        foto: hasil['foto'] as String?,
+      ),
+    );
   }
 
   @override
@@ -563,6 +733,10 @@ class _MahasiswaPageState extends State<MahasiswaPage> {
                   ),
           ),
         ],
+      ),
+      floatingActionButton: FloatingActionButton(
+        onPressed: bukaForm,
+        child: const Icon(Icons.add),
       ),
     );
   }
