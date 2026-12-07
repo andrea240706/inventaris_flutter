@@ -55,6 +55,7 @@ class _HomePageState extends State<HomePage> {
 }
 
 const apiUrl = 'http://127.0.0.1:8000/barang.php';
+const mahasiswaApiUrl = 'http://127.0.0.1:8000/mahasiswa.php';
 
 class Barang {
   final int id;
@@ -84,6 +85,44 @@ class ApiException implements Exception {
   String toString() => message;
 }
 
+Future<dynamic> kirimRequestJson(
+  http.Client client,
+  String baseUrl,
+  String method, {
+  Map<String, String>? queryParameters,
+  Map<String, dynamic>? body,
+}) async {
+  final uri = Uri.parse(baseUrl).replace(queryParameters: queryParameters);
+  late http.Response response;
+  try {
+    response = await client
+        .send(
+          http.Request(method, uri)
+            ..headers['Content-Type'] = 'application/json'
+            ..body = body == null ? '' : jsonEncode(body),
+        )
+        .then(http.Response.fromStream)
+        .timeout(const Duration(seconds: 10));
+  } catch (e) {
+    throw ApiException('Tidak dapat menghubungi server: $e');
+  }
+  dynamic data;
+  if (response.body.isNotEmpty) {
+    try {
+      data = jsonDecode(response.body);
+    } catch (_) {
+      throw ApiException('Respons server bukan JSON yang valid');
+    }
+  }
+  if (response.statusCode < 200 || response.statusCode >= 300) {
+    final pesan = data is Map ? data['error']?.toString() : null;
+    throw ApiException(
+      'HTTP ${response.statusCode}: ${pesan ?? 'Permintaan gagal'}',
+    );
+  }
+  return data;
+}
+
 class BarangApi {
   final http.Client client;
   BarangApi(this.client);
@@ -92,38 +131,13 @@ class BarangApi {
     String method, {
     int? id,
     Map<String, dynamic>? body,
-  }) async {
-    final uri = Uri.parse(apiUrl)
-        .replace(queryParameters: id == null ? null : {'id': '$id'});
-    late http.Response response;
-    try {
-      response = await client
-          .send(
-            http.Request(method, uri)
-              ..headers['Content-Type'] = 'application/json'
-              ..body = body == null ? '' : jsonEncode(body),
-          )
-          .then(http.Response.fromStream)
-          .timeout(const Duration(seconds: 10));
-    } catch (e) {
-      throw ApiException('Tidak dapat menghubungi server: $e');
-    }
-    dynamic data;
-    if (response.body.isNotEmpty) {
-      try {
-        data = jsonDecode(response.body);
-      } catch (_) {
-        throw ApiException('Respons server bukan JSON yang valid');
-      }
-    }
-    if (response.statusCode < 200 || response.statusCode >= 300) {
-      final pesan = data is Map ? data['error']?.toString() : null;
-      throw ApiException(
-        'HTTP ${response.statusCode}: ${pesan ?? 'Permintaan gagal'}',
-      );
-    }
-    return data;
-  }
+  }) => kirimRequestJson(
+    client,
+    apiUrl,
+    method,
+    queryParameters: id == null ? null : {'id': '$id'},
+    body: body,
+  );
 
   Future<List<Barang>> semua() async {
     final data = await request('GET');
@@ -406,6 +420,46 @@ class _BarangFormPageState extends State<BarangFormPage> {
   );
 }
 
+class Mahasiswa {
+  final String nim;
+  final String nama;
+  final String prodi;
+  final String fakultas;
+  final int angkatan;
+  final String? foto;
+
+  const Mahasiswa({
+    required this.nim,
+    required this.nama,
+    required this.prodi,
+    required this.fakultas,
+    required this.angkatan,
+    this.foto,
+  });
+
+  factory Mahasiswa.fromJson(Map<String, dynamic> json) => Mahasiswa(
+    nim: json['nim'] as String,
+    nama: json['nama'] as String,
+    prodi: json['prodi'] as String,
+    fakultas: json['fakultas'] as String,
+    angkatan: int.parse(json['angkatan'].toString()),
+    foto: json['foto'] as String?,
+  );
+}
+
+class MahasiswaApi {
+  final http.Client client;
+  MahasiswaApi(this.client);
+
+  Future<List<Mahasiswa>> semua() async {
+    final data = await kirimRequestJson(client, mahasiswaApiUrl, 'GET');
+    if (data is! List) throw ApiException('Format daftar tidak sesuai');
+    return data
+        .map((x) => Mahasiswa.fromJson(x as Map<String, dynamic>))
+        .toList();
+  }
+}
+
 class MahasiswaPage extends StatefulWidget {
   const MahasiswaPage({super.key});
 
@@ -414,11 +468,102 @@ class MahasiswaPage extends StatefulWidget {
 }
 
 class _MahasiswaPageState extends State<MahasiswaPage> {
+  final MahasiswaApi api = MahasiswaApi(http.Client());
+  List<Mahasiswa> daftar = [];
+  bool loading = false;
+  String? pesanError;
+
+  @override
+  void initState() {
+    super.initState();
+    muat();
+  }
+
+  @override
+  void dispose() {
+    api.client.close();
+    super.dispose();
+  }
+
+  Future<void> muat() async {
+    setState(() {
+      loading = true;
+      pesanError = null;
+    });
+    try {
+      final hasil = await api.semua();
+      if (!mounted) return;
+      setState(() => daftar = hasil);
+    } catch (e) {
+      if (!mounted) return;
+      setState(() => pesanError = '$e');
+    } finally {
+      if (mounted) setState(() => loading = false);
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     return Scaffold(
       appBar: AppBar(title: const Text('Data Mahasiswa')),
-      body: const Center(child: Text('Halaman Mahasiswa')),
+      body: Column(
+        children: [
+          Padding(
+            padding: const EdgeInsets.all(12),
+            child: Row(
+              children: [
+                const Expanded(child: Text('Data dari PHP + MySQL')),
+                IconButton(
+                  onPressed: loading ? null : muat,
+                  icon: const Icon(Icons.refresh),
+                ),
+              ],
+            ),
+          ),
+          if (loading) const LinearProgressIndicator(),
+          if (pesanError != null)
+            Padding(
+              padding: const EdgeInsets.all(12),
+              child: Text(
+                pesanError!,
+                style: const TextStyle(color: Colors.red),
+              ),
+            ),
+          Expanded(
+            child: daftar.isEmpty
+                ? Center(
+                    child: Text(
+                      loading
+                          ? 'Memuat...'
+                          : 'Belum ada data atau gagal dimuat',
+                    ),
+                  )
+                : ListView.builder(
+                    itemCount: daftar.length,
+                    itemBuilder: (context, i) {
+                      final m = daftar[i];
+                      return Card(
+                        child: ListTile(
+                          leading: CircleAvatar(
+                            backgroundImage:
+                                m.foto != null && m.foto!.isNotEmpty
+                                    ? NetworkImage(m.foto!)
+                                    : null,
+                            child: m.foto == null || m.foto!.isEmpty
+                                ? const Icon(Icons.person)
+                                : null,
+                          ),
+                          title: Text(m.nama),
+                          subtitle: Text(
+                            '${m.nim} | ${m.prodi} - ${m.fakultas} (${m.angkatan})',
+                          ),
+                        ),
+                      );
+                    },
+                  ),
+          ),
+        ],
+      ),
     );
   }
 }
